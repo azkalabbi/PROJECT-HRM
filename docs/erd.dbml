@@ -1,0 +1,254 @@
+// PROJECT-HRM — Entity Relationship Diagram (DBML)
+// Paste directly into https://dbdiagram.io to visualize.
+// Database engine target: MySQL 8.x (all decimal/enum types compatible)
+
+Enum user_role {
+  admin_hr
+  manager
+  employee
+}
+
+Enum employee_status {
+  active
+  inactive
+  resigned
+}
+
+Enum attendance_status {
+  present
+  late
+  absent
+}
+
+Enum approval_status {
+  pending
+  approved
+  rejected
+}
+
+Enum payroll_status {
+  draft
+  published
+}
+
+Enum payroll_item_type {
+  allowance
+  overtime
+  deduction
+  tax
+  bpjs
+}
+
+Enum chat_channel {
+  app
+  whatsapp
+}
+
+Enum chat_sender {
+  user
+  assistant
+}
+
+Table users {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+  email varchar(255) [not null, unique]
+  email_verified_at timestamp [null]
+  password varchar(255) [not null]
+  role user_role [not null, default: 'employee']
+  remember_token varchar(100) [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table divisions {
+  id bigint [pk, increment]
+  name varchar(255) [not null, unique]
+  description text [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table positions {
+  id bigint [pk, increment]
+  name varchar(255) [not null, unique]
+  description text [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table employees {
+  id bigint [pk, increment]
+  user_id bigint [not null, unique]
+  division_id bigint [not null]
+  position_id bigint [not null]
+  manager_id bigint [null, note: 'Self-reference to employees.id']
+  employee_code varchar(50) [not null, unique]
+  phone varchar(30) [null]
+  whatsapp_number varchar(30) [null, unique]
+  base_salary decimal(15,2) [not null, default: 0.00]
+  join_date date [not null]
+  status employee_status [not null, default: 'active']
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table attendances {
+  id bigint [pk, increment]
+  employee_id bigint [not null]
+  date date [not null]
+  clock_in timestamp [null]
+  clock_out timestamp [null]
+  clock_in_lat decimal(10,7) [null]
+  clock_in_lng decimal(10,7) [null]
+  clock_out_lat decimal(10,7) [null]
+  clock_out_lng decimal(10,7) [null]
+  status attendance_status [not null, default: 'present']
+  notes text [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  Indexes {
+    (employee_id, date) [unique]
+  }
+}
+
+Table leave_types {
+  id bigint [pk, increment]
+  name varchar(100) [not null, unique]
+  default_quota int [not null, default: 0]
+  is_paid boolean [not null, default: true]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table leave_balances {
+  id bigint [pk, increment]
+  employee_id bigint [not null]
+  leave_type_id bigint [not null]
+  year smallint [not null]
+  total_quota int [not null, default: 0]
+  used_quota int [not null, default: 0]
+  remaining_quota int [not null, default: 0]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  Indexes {
+    (employee_id, leave_type_id, year) [unique]
+  }
+}
+
+Table leave_requests {
+  id bigint [pk, increment]
+  employee_id bigint [not null]
+  leave_type_id bigint [not null]
+  start_date date [not null]
+  end_date date [not null]
+  total_days int [not null]
+  reason text [not null]
+  status approval_status [not null, default: 'pending']
+  approver_id bigint [null, note: 'References employees.id']
+  approved_at timestamp [null]
+  rejection_reason text [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table overtime_requests {
+  id bigint [pk, increment]
+  employee_id bigint [not null]
+  date date [not null]
+  start_time time [not null]
+  end_time time [not null]
+  duration_hours decimal(5,2) [not null]
+  reason text [not null]
+  status approval_status [not null, default: 'pending']
+  approver_id bigint [null, note: 'References employees.id']
+  approved_at timestamp [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table reimbursements {
+  id bigint [pk, increment]
+  employee_id bigint [not null]
+  date date [not null]
+  amount decimal(15,2) [not null]
+  description text [not null]
+  receipt_path varchar(255) [null]
+  status approval_status [not null, default: 'pending']
+  approver_id bigint [null, note: 'References employees.id']
+  approved_at timestamp [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table payrolls {
+  id bigint [pk, increment]
+  employee_id bigint [not null]
+  period_month tinyint [not null]
+  period_year smallint [not null]
+  base_salary decimal(15,2) [not null, default: 0.00]
+  total_allowance decimal(15,2) [not null, default: 0.00]
+  total_overtime decimal(15,2) [not null, default: 0.00]
+  total_deduction decimal(15,2) [not null, default: 0.00]
+  pph21_ter decimal(15,2) [not null, default: 0.00]
+  bpjs_amount decimal(15,2) [not null, default: 0.00]
+  net_salary decimal(15,2) [not null, default: 0.00]
+  status payroll_status [not null, default: 'draft']
+  generated_at timestamp [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  Indexes {
+    (employee_id, period_month, period_year) [unique]
+  }
+}
+
+Table payroll_items {
+  id bigint [pk, increment]
+  payroll_id bigint [not null]
+  type payroll_item_type [not null]
+  name varchar(255) [not null]
+  amount decimal(15,2) [not null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table chat_messages {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  channel chat_channel [not null, default: 'app']
+  sender chat_sender [not null]
+  message text [not null]
+  metadata json [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+// --- Relationships ---
+
+Ref: employees.user_id - users.id [delete: cascade]
+Ref: employees.division_id > divisions.id [delete: restrict]
+Ref: employees.position_id > positions.id [delete: restrict]
+Ref: employees.manager_id > employees.id [delete: set null]
+
+Ref: attendances.employee_id > employees.id [delete: cascade]
+
+Ref: leave_balances.employee_id > employees.id [delete: cascade]
+Ref: leave_balances.leave_type_id > leave_types.id [delete: restrict]
+
+Ref: leave_requests.employee_id > employees.id [delete: cascade]
+Ref: leave_requests.leave_type_id > leave_types.id [delete: restrict]
+Ref: leave_requests.approver_id > employees.id [delete: set null]
+
+Ref: overtime_requests.employee_id > employees.id [delete: cascade]
+Ref: overtime_requests.approver_id > employees.id [delete: set null]
+
+Ref: reimbursements.employee_id > employees.id [delete: cascade]
+Ref: reimbursements.approver_id > employees.id [delete: set null]
+
+Ref: payrolls.employee_id > employees.id [delete: cascade]
+Ref: payroll_items.payroll_id > payrolls.id [delete: cascade]
+
+Ref: chat_messages.user_id > users.id [delete: cascade]
